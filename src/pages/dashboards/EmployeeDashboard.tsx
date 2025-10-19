@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RoleBasedChatAssistant } from '@/components/RoleBasedChatAssistant';
+import NotificationsList from './NotificationsList';
 
 export const EmployeeDashboard = () => {
   const { user } = useAuth();
@@ -155,6 +156,15 @@ export const EmployeeDashboard = () => {
         </CardContent>
       </Card>
 
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <NotificationsList />
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card className="shadow-lg">
@@ -167,10 +177,10 @@ export const EmployeeDashboard = () => {
             <h3 className="font-semibold">Request Leave</h3>
             <p className="text-sm text-muted-foreground">Submit a new leave request</p>
           </a>
-          <a href="/chat-assistant" className="p-4 border rounded-lg hover:bg-accent transition-colors">
+          <a href="/ai-interview" className="p-4 border rounded-lg hover:bg-accent transition-colors">
             <MessageSquare className="w-6 h-6 mb-2 text-primary" />
-            <h3 className="font-semibold">HR Assistant</h3>
-            <p className="text-sm text-muted-foreground">Get help with HR questions</p>
+            <h3 className="font-semibold">AI Interview</h3>
+            <p className="text-sm text-muted-foreground">Practice interview (chat or voice)</p>
           </a>
           <a href="/employee-career-development" className="p-4 border rounded-lg hover:bg-accent transition-colors bg-gradient-primary text-white">
             <TrendingUp className="w-6 h-6 mb-2" />
