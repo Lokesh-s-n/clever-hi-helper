@@ -19,6 +19,9 @@ import EmployeeCareerDevelopment from "./pages/EmployeeCareerDevelopment";
 import InternalJobs from "./pages/InternalJobs";
 import LearningPath from "./pages/LearningPath";
 import RecruitmentAnalytics from "./pages/RecruitmentAnalytics";
+import AIInterview from "./pages/AIInterview";
+import HRQuestions from "./pages/HRQuestions";
+import InterviewReport from "./pages/InterviewReport";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -125,6 +128,30 @@ const App = () => (
               element={
                 <ProtectedRoute allowedRoles={['employee']}>
                   <LearningPath />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ai-interview"
+              element={
+                <ProtectedRoute>
+                  <AIInterview />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hr-questions"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'hr']}>
+                  <HRQuestions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/interview-report/:candidateId"
+              element={
+                <ProtectedRoute allowedRoles={['admin', 'hr']}>
+                  <InterviewReport />
                 </ProtectedRoute>
               }
             />

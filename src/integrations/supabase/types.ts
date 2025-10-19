@@ -14,6 +14,140 @@ export type Database = {
   }
   public: {
     Tables: {
+      candidates: {
+        Row: {
+          id: string
+          name: string
+          email: string
+          job_role: string
+          status: string
+          scores: Json | null
+          summary: string | null
+          user_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          email: string
+          job_role: string
+          status?: string
+          scores?: Json | null
+          summary?: string | null
+          user_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          email?: string
+          job_role?: string
+          status?: string
+          scores?: Json | null
+          summary?: string | null
+          user_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      interview_sessions: {
+        Row: {
+          id: string
+          candidate_id: string
+          mode: string
+          start_time: string
+          end_time: string | null
+          transcript: Json
+          analysis_json: Json | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          candidate_id: string
+          mode: string
+          start_time?: string
+          end_time?: string | null
+          transcript?: Json
+          analysis_json?: Json | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          candidate_id?: string
+          mode?: string
+          start_time?: string
+          end_time?: string | null
+          transcript?: Json
+          analysis_json?: Json | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interview_sessions_candidate_id_fkey"
+            columns: ["candidate_id"]
+            isOneToOne: false
+            referencedRelation: "candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hr_questions: {
+        Row: {
+          id: string
+          role: string
+          question_text: string
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          role: string
+          question_text: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          role?: string
+          question_text?: string
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          id: string
+          user_id: string
+          message: string
+          type: string | null
+          is_read: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          message: string
+          type?: string | null
+          is_read?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          message?: string
+          type?: string | null
+          is_read?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
       announcements: {
         Row: {
           content: string

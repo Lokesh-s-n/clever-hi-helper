@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Users, Briefcase, Calendar, FileText, TrendingUp, Brain, BarChart3, UserPlus } from 'lucide-react';
+import { Users, Briefcase, Calendar, FileText, TrendingUp, Brain, BarChart3, UserPlus, FileSearch } from 'lucide-react';
 import { RoleBasedChatAssistant } from '@/components/RoleBasedChatAssistant';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export const HRDashboard = () => {
   const { data: stats } = useQuery({
@@ -23,6 +26,18 @@ export const HRDashboard = () => {
         pendingLeaves: leaveRequests.data?.length || 0,
         totalScreenings: screenings.count || 0,
       };
+    },
+  });
+
+  const { data: candidateInsights } = useQuery({
+    queryKey: ['candidate-insights'],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('candidates')
+        .select('id, name, job_role, status, scores, summary, created_at, user_id')
+        .order('created_at', { ascending: false })
+        .limit(10);
+      return data || [];
     },
   });
 
@@ -119,6 +134,75 @@ export const HRDashboard = () => {
             <h3 className="font-semibold">Recruitment Analytics</h3>
             <p className="text-sm text-muted-foreground">AI-powered hiring insights</p>
           </a>
+              <a href="/hr-questions" className="p-4 border rounded-lg hover:bg-accent transition-colors">
+                <UserPlus className="w-6 h-6 mb-2 text-primary" />
+                <h3 className="font-semibold">Question Bank</h3>
+                <p className="text-sm text-muted-foreground">Manage role-based questions</p>
+              </a>
+            </CardContent>
+          </Card>
+          <Card className="shadow-lg mt-4">
+            <CardHeader>
+              <CardTitle>Candidate Insights</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Technical</TableHead>
+                    <TableHead>Communication</TableHead>
+                    <TableHead>Confidence</TableHead>
+                    <TableHead>Overall</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(candidateInsights || []).map((c: any) => {
+                    const s = (c.scores || {}) as any;
+                    return (
+                      <TableRow key={c.id}>
+                        <TableCell className="font-medium">{c.name}</TableCell>
+                        <TableCell>{c.job_role}</TableCell>
+                        <TableCell>{s.technical ?? '—'}</TableCell>
+                        <TableCell>{s.communication ?? '—'}</TableCell>
+                        <TableCell>{s.confidence ?? '—'}</TableCell>
+                        <TableCell>{s.overall_fit ?? '—'}</TableCell>
+                        <TableCell>
+                          <Badge variant={c.status === 'shortlisted' ? 'default' : c.status === 'rejected' ? 'destructive' : 'secondary'}>
+                            {c.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="space-x-2">
+                          <Button asChild size="sm" variant="outline">
+                            <a href={`/interview-report/${c.id}`}><FileSearch className="w-4 h-4 mr-1"/> View</a>
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={async ()=>{
+                            await supabase.from('candidates').update({ status: 'shortlisted' }).eq('id', c.id);
+                            if (c.user_id) {
+                              await supabase.from('notifications').insert({ user_id: c.user_id, type: 'status', message: 'You\'ve been shortlisted.' });
+                            }
+                          }}>Shortlist</Button>
+                          <Button size="sm" variant="outline" onClick={async ()=>{
+                            await supabase.from('candidates').update({ status: 'rejected' }).eq('id', c.id);
+                            if (c.user_id) {
+                              await supabase.from('notifications').insert({ user_id: c.user_id, type: 'status', message: 'Your application was not selected.' });
+                            }
+                          }}>Reject</Button>
+                          <Button size="sm" onClick={async ()=>{
+                            await supabase.from('candidates').update({ status: 'next_round' }).eq('id', c.id);
+                            if (c.user_id) {
+                              await supabase.from('notifications').insert({ user_id: c.user_id, type: 'status', message: 'You\'re invited to the next round.' });
+                            }
+                          }}>Next Round</Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </div>
