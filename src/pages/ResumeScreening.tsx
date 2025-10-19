@@ -5,9 +5,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { BrainCircuit, Upload, Loader2 } from 'lucide-react';
+import { BrainCircuit, Upload, Loader2, FileText, User } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +20,16 @@ const ResumeScreening = () => {
   const [candidatePhone, setCandidatePhone] = useState('');
   const [position, setPosition] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [extractedName, setExtractedName] = useState('');
+  
+  // Manual form fields
+  const [experience, setExperience] = useState('');
+  const [projects, setProjects] = useState('');
+  const [skills, setSkills] = useState('');
+  const [education, setEducation] = useState('');
+  const [currentTab, setCurrentTab] = useState('upload');
+  
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -37,13 +48,34 @@ const ResumeScreening = () => {
 
   const analyzeResumeMutation = useMutation({
     mutationFn: async () => {
+      let resumeContent = resumeText;
+      let candidateNameToUse = candidateName;
+      let candidateEmailToUse = candidateEmail;
+      let candidatePhoneToUse = candidatePhone;
+      let positionToUse = position;
+      
+      // If file is uploaded, read its content
+      if (uploadedFile && currentTab === 'upload') {
+        resumeContent = await readFileContent(uploadedFile);
+        // Use extracted name from resume
+        candidateNameToUse = extractedName || 'Extracted from Resume';
+        candidateEmailToUse = 'Extracted from Resume';
+        candidatePhoneToUse = 'Extracted from Resume';
+        positionToUse = 'To be determined by AI';
+      }
+      
+      // If manual form is used, construct resume content
+      if (currentTab === 'manual') {
+        resumeContent = constructResumeFromForm();
+      }
+
       const { data, error } = await supabase.functions.invoke('analyze-resume', {
         body: {
-          resumeText,
-          position,
-          candidateName,
-          candidateEmail,
-          candidatePhone,
+          resumeText: resumeContent,
+          position: positionToUse,
+          candidateName: candidateNameToUse,
+          candidateEmail: candidateEmailToUse,
+          candidatePhone: candidatePhoneToUse,
         },
       });
 
@@ -56,11 +88,7 @@ const ResumeScreening = () => {
         title: 'Resume analyzed!',
         description: 'AI analysis completed successfully',
       });
-      setResumeText('');
-      setCandidateName('');
-      setCandidateEmail('');
-      setCandidatePhone('');
-      setPosition('');
+      resetForm();
     },
     onError: (error: any) => {
       toast({
@@ -70,6 +98,96 @@ const ResumeScreening = () => {
       });
     },
   });
+
+  const readFileContent = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target?.result as string;
+        // Extract name from resume content (simple extraction)
+        const extractedName = extractNameFromResume(content);
+        setExtractedName(extractedName);
+        resolve(content);
+      };
+      reader.onerror = reject;
+      reader.readAsText(file);
+    });
+  };
+
+  const extractNameFromResume = (content: string): string => {
+    // Simple name extraction - look for common patterns
+    const lines = content.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+    
+    // Look for name patterns in the first few lines
+    for (let i = 0; i < Math.min(5, lines.length); i++) {
+      const line = lines[i];
+      // Check if line looks like a name (2-3 words, no special characters, not all caps)
+      if (line.match(/^[A-Za-z\s]{2,50}$/) && line.split(' ').length >= 2 && line.split(' ').length <= 4) {
+        // Skip common non-name words
+        const skipWords = ['resume', 'cv', 'curriculum', 'vitae', 'profile', 'summary', 'objective'];
+        const lowerLine = line.toLowerCase();
+        if (!skipWords.some(word => lowerLine.includes(word))) {
+          return line;
+        }
+      }
+    }
+    
+    // Fallback: return first line if it looks reasonable
+    if (lines.length > 0 && lines[0].length > 2 && lines[0].length < 50) {
+      return lines[0];
+    }
+    
+    return 'Unknown Candidate';
+  };
+
+  const constructResumeFromForm = (): string => {
+    return `
+Name: ${candidateName}
+Email: ${candidateEmail}
+Phone: ${candidatePhone}
+Position Applied: ${position}
+
+EXPERIENCE:
+${experience}
+
+PROJECTS:
+${projects}
+
+SKILLS:
+${skills}
+
+EDUCATION:
+${education}
+    `.trim();
+  };
+
+  const resetForm = () => {
+    setResumeText('');
+    setCandidateName('');
+    setCandidateEmail('');
+    setCandidatePhone('');
+    setPosition('');
+    setUploadedFile(null);
+    setExtractedName('');
+    setExperience('');
+    setProjects('');
+    setSkills('');
+    setEducation('');
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUploadedFile(file);
+      // Read file content to extract name
+      readFileContent(file).then(() => {
+        toast({
+          title: 'File uploaded!',
+          description: `${file.name} is ready for analysis`,
+        });
+      });
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,77 +223,176 @@ const ResumeScreening = () => {
         <div className="grid gap-6 md:grid-cols-2 mb-8">
           <Card className="shadow-lg">
             <CardHeader>
-              <CardTitle>Upload Resume</CardTitle>
-              <CardDescription>Paste resume text or upload a file</CardDescription>
+              <CardTitle>Resume Input</CardTitle>
+              <CardDescription>Upload a file or fill in details manually</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="candidate-name">Candidate Name *</Label>
-                  <Input
-                    id="candidate-name"
-                    value={candidateName}
-                    onChange={(e) => setCandidateName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="candidate-email">Email *</Label>
-                  <Input
-                    id="candidate-email"
-                    type="email"
-                    value={candidateEmail}
-                    onChange={(e) => setCandidateEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="candidate-phone">Phone</Label>
-                  <Input
-                    id="candidate-phone"
-                    value={candidatePhone}
-                    onChange={(e) => setCandidatePhone(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="position">Position Applied *</Label>
-                  <Input
-                    id="position"
-                    value={position}
-                    onChange={(e) => setPosition(e.target.value)}
-                    placeholder="e.g., Senior Software Engineer"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="resume-text">Resume Text *</Label>
-                  <Textarea
-                    id="resume-text"
-                    value={resumeText}
-                    onChange={(e) => setResumeText(e.target.value)}
-                    placeholder="Paste the resume text here..."
-                    className="min-h-[200px]"
-                    required
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full bg-gradient-accent shadow-accent-glow"
-                  disabled={isAnalyzing}
-                >
-                  {isAnalyzing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Analyzing with AI...
-                    </>
-                  ) : (
-                    <>
-                      <BrainCircuit className="w-4 h-4 mr-2" />
-                      Analyze with AI
-                    </>
-                  )}
-                </Button>
-              </form>
+              <Tabs value={currentTab} onValueChange={setCurrentTab} className="w-full">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="upload" className="flex items-center space-x-2">
+                    <FileText className="w-4 h-4" />
+                    <span>Upload File</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="manual" className="flex items-center space-x-2">
+                    <User className="w-4 h-4" />
+                    <span>Manual Entry</span>
+                  </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="upload" className="space-y-4 mt-4">
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="file-upload">Upload Resume File *</Label>
+                      <div className="flex items-center space-x-2">
+                        <Input
+                          id="file-upload"
+                          type="file"
+                          accept=".pdf,.doc,.docx,.txt"
+                          onChange={handleFileUpload}
+                          className="flex-1"
+                          required
+                        />
+                        <Upload className="w-4 h-4 text-muted-foreground" />
+                      </div>
+                      {uploadedFile && (
+                        <div className="space-y-1">
+                          <p className="text-sm text-green-600">
+                            ✓ {uploadedFile.name} uploaded
+                          </p>
+                          {extractedName && (
+                            <p className="text-sm text-blue-600 font-medium">
+                              👤 Candidate: {extractedName}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="submit"
+                      className="w-full bg-gradient-accent shadow-accent-glow"
+                      disabled={isAnalyzing || !uploadedFile}
+                    >
+                      {isAnalyzing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Analyzing with AI...
+                        </>
+                      ) : (
+                        <>
+                          <BrainCircuit className="w-4 h-4 mr-2" />
+                          Analyze with AI
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </TabsContent>
+
+                <TabsContent value="manual" className="space-y-4 mt-4">
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="manual-name">Candidate Name *</Label>
+                        <Input
+                          id="manual-name"
+                          value={candidateName}
+                          onChange={(e) => setCandidateName(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="manual-email">Email *</Label>
+                        <Input
+                          id="manual-email"
+                          type="email"
+                          value={candidateEmail}
+                          onChange={(e) => setCandidateEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="manual-phone">Phone</Label>
+                        <Input
+                          id="manual-phone"
+                          value={candidatePhone}
+                          onChange={(e) => setCandidatePhone(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="manual-position">Position Applied *</Label>
+                        <Input
+                          id="manual-position"
+                          value={position}
+                          onChange={(e) => setPosition(e.target.value)}
+                          placeholder="e.g., Senior Software Engineer"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="experience">Work Experience *</Label>
+                      <Textarea
+                        id="experience"
+                        value={experience}
+                        onChange={(e) => setExperience(e.target.value)}
+                        placeholder="Describe your work experience, roles, and responsibilities..."
+                        className="min-h-[100px]"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="projects">Projects *</Label>
+                      <Textarea
+                        id="projects"
+                        value={projects}
+                        onChange={(e) => setProjects(e.target.value)}
+                        placeholder="List your key projects, technologies used, and achievements..."
+                        className="min-h-[100px]"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="skills">Skills *</Label>
+                      <Textarea
+                        id="skills"
+                        value={skills}
+                        onChange={(e) => setSkills(e.target.value)}
+                        placeholder="List your technical skills, programming languages, tools..."
+                        className="min-h-[80px]"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="education">Education</Label>
+                      <Textarea
+                        id="education"
+                        value={education}
+                        onChange={(e) => setEducation(e.target.value)}
+                        placeholder="Your educational background, degrees, certifications..."
+                        className="min-h-[80px]"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      className="w-full bg-gradient-accent shadow-accent-glow"
+                      disabled={isAnalyzing}
+                    >
+                      {isAnalyzing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Analyzing with AI...
+                        </>
+                      ) : (
+                        <>
+                          <BrainCircuit className="w-4 h-4 mr-2" />
+                          Analyze with AI
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
 
@@ -189,9 +406,9 @@ const ResumeScreening = () => {
                   <span className="text-sm font-bold text-primary">1</span>
                 </div>
                 <div>
-                  <h3 className="font-semibold mb-1">Enter Candidate Details</h3>
+                  <h3 className="font-semibold mb-1">Choose Input Method</h3>
                   <p className="text-sm text-muted-foreground">
-                    Fill in the candidate's information and the position they're applying for
+                    Upload a resume file or manually fill in candidate details
                   </p>
                 </div>
               </div>
@@ -200,9 +417,9 @@ const ResumeScreening = () => {
                   <span className="text-sm font-bold text-primary">2</span>
                 </div>
                 <div>
-                  <h3 className="font-semibold mb-1">Paste Resume Text</h3>
+                  <h3 className="font-semibold mb-1">Provide Information</h3>
                   <p className="text-sm text-muted-foreground">
-                    Copy and paste the resume content into the text area
+                    Enter candidate details, position, and resume content or structured data
                   </p>
                 </div>
               </div>
@@ -213,7 +430,7 @@ const ResumeScreening = () => {
                 <div>
                   <h3 className="font-semibold mb-1">AI Analysis</h3>
                   <p className="text-sm text-muted-foreground">
-                    Our AI will analyze skills, experience, and fit for the position
+                    Our AI analyzes skills, experience, projects, and fit for the position
                   </p>
                 </div>
               </div>

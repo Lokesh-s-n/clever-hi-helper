@@ -19,7 +19,7 @@ import EmployeeCareerDevelopment from "./pages/EmployeeCareerDevelopment";
 import InternalJobs from "./pages/InternalJobs";
 import LearningPath from "./pages/LearningPath";
 import RecruitmentAnalytics from "./pages/RecruitmentAnalytics";
-import AIInterview from "./pages/AIInterview";
+// import AIInterview from "./pages/AIInterview";
 import HRQuestions from "./pages/HRQuestions";
 import InterviewReport from "./pages/InterviewReport";
 import NotFound from "./pages/NotFound";
@@ -131,14 +131,14 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
-            <Route
+            {/* <Route
               path="/ai-interview"
               element={
                 <ProtectedRoute>
                   <AIInterview />
                 </ProtectedRoute>
               }
-            />
+            /> */}
             <Route
               path="/hr-questions"
               element={
